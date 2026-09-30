@@ -1,0 +1,19 @@
+# Course handouts and local correspondence
+/0[1-4] Robotic Factory *.pdf
+/teachers_mail.txt
+
+# Generated outputs
+/bin/
+/target/
+**/target/
+*.log
+*.log.*
+*.factory
+
+# Bundled documentation and unused JGraphT distribution files
+/fr.tp.inf112.projects.robotsim/doc/
+/fr.tp.inf112.projects.robotsim/libs/jgrapht/javadoc/
+/fr.tp.inf112.projects.robotsim/libs/jgrapht/source/
+/fr.tp.inf112.projects.robotsim/libs/jgrapht/lib/*
+!/fr.tp.inf112.projects.robotsim/libs/jgrapht/lib/jgrapht-core-1.5.2.jar
+!/fr.tp.inf112.projects.robotsim/libs/jgrapht/lib/jheaps-0.14.jar
