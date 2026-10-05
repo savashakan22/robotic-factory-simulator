@@ -20,6 +20,10 @@ public class Robot extends Component {
 
 	private static final Style BLOCKED_STYLE = new ComponentStyle(RGBColor.RED, RGBColor.BLACK, 3.0f, new float[]{4.0f});
 
+	private static final Style WAITING_STYLE = new ComponentStyle(RGBColor.ORANGE, RGBColor.BLACK, 3.0f, null);
+
+	private static final int[][] NEIGHBOUR_OFFSETS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+
 	private final Battery battery;
 	
 	private int speed;
@@ -114,7 +118,8 @@ public class Robot extends Component {
 		
 		if (currTargetComponent == null || hasReachedCurrentTarget()) {
 			currTargetComponent = nextTargetComponentToVisit();
-			
+			computePathToCurrentTargetComponent();
+		} else if (currentPathPositionsIter == null) {
 			computePathToCurrentTargetComponent();
 		}
 
@@ -131,55 +136,79 @@ public class Robot extends Component {
 	
 	private int moveToNextPathPosition() {
 		final Motion motion = computeMotion();
-		
-		final int displacement = motion == null ? 0 : motion.moveToTarget();
-			
+		int displacement = motion == null ? 0 : motion.moveToTarget();
+
+		if (displacement == 0 && isLivelyLocked()) {
+			final Position freePosition = findFreeNeighbouringPosition();
+			if (freePosition != null) {
+				displacement = new Motion(getPosition(), freePosition).moveToTarget();
+				computePathToCurrentTargetComponent();
+			}
+		}
+
+		if (displacement != 0) {
+			setBlocked(false);
+		}
 		notifyObservers();
-		
 		return displacement;
 	}
-	
+
 	private void computePathToCurrentTargetComponent() {
+		blockedTargetPosition = null;
 		final List<Position> currentPathPositions = pathFinder.findPath(this, currTargetComponent);
 		currentPathPositionsIter = currentPathPositions.iterator();
 	}
-	
+
 	private Motion computeMotion() {
-		if (!currentPathPositionsIter.hasNext()) {
-
-			// There is no free path to the target
-			setBlocked(true);
-			
-			return null;
-		}
-		
-		
 		final Position targetPosition = getTargetPosition();
-		final PositionedShape shape = new RectangularShape(targetPosition.getxCoordinate(),
-														   targetPosition.getyCoordinate(),
-				   										   2,
-				   										   2);
-		
-		// If there is another robot, memorize the blocked target position for the next run
-		if (getFactory().hasMobileComponentAt(shape, this)) {
-			this.blockedTargetPosition = targetPosition;
-			
+		if (targetPosition == null) {
+			setBlocked(true);
 			return null;
 		}
 
-		// Reset the memorized position
-		this.blockedTargetPosition = null;
-			
+		if (getFactory().getMobileComponentAt(targetPosition, this) != null) {
+			blockedTargetPosition = targetPosition;
+			return null;
+		}
+
+		blockedTargetPosition = null;
 		return new Motion(getPosition(), targetPosition);
 	}
-	
+
 	private Position getTargetPosition() {
-		// If a target position was memorized, it means that the robot was blocked during the last iteration 
-		// so it waited for another robot to pass. So try to move to this memorized position otherwise move to  
-		// the next position from the path
-		return this.blockedTargetPosition == null ? currentPathPositionsIter.next() : this.blockedTargetPosition;
+		if (blockedTargetPosition != null) {
+			return blockedTargetPosition;
+		}
+		return currentPathPositionsIter.hasNext() ? currentPathPositionsIter.next() : null;
 	}
-	
+
+	public boolean isLivelyLocked() {
+		final Component other = getFactory().getMobileComponentAt(blockedTargetPosition, this);
+		return other instanceof Robot robot && getPosition().equals(robot.getBlockedTargetPosition());
+	}
+
+	private Position findFreeNeighbouringPosition() {
+		final Factory factory = getFactory();
+		final Position position = getPosition();
+		final int step = factory.getPathResolution();
+
+		for (final int[] offset : NEIGHBOUR_OFFSETS) {
+			final int x = position.getxCoordinate() + offset[0] * step;
+			final int y = position.getyCoordinate() + offset[1] * step;
+			if (x < 0 || y < 0 || x + step > factory.getWidth() || y + step > factory.getHeight()) {
+				continue;
+			}
+
+			final Position candidate = new Position(x, y);
+			final PositionedShape cell = new RectangularShape(x, y, step, step);
+			if (!factory.hasObstacleAt(cell) && factory.getMobileComponentAt(candidate, this) == null) {
+				return candidate;
+			}
+		}
+
+		return null;
+	}
+
 	private boolean hasReachedCurrentTarget() {
 		return getPositionedShape().overlays(currTargetComponent.getPositionedShape());
 	}
@@ -191,6 +220,9 @@ public class Robot extends Component {
 	
 	@Override
 	public Style getStyle() {
+		if (blockedTargetPosition != null) {
+			return WAITING_STYLE;
+		}
 		return isBlocked() ? BLOCKED_STYLE : STYLE;
 	}
 }
