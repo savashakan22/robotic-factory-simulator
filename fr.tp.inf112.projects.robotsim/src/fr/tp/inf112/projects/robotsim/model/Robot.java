@@ -3,6 +3,7 @@ package fr.tp.inf112.projects.robotsim.model;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 
 import fr.tp.inf112.projects.canvas.model.Style;
 import fr.tp.inf112.projects.canvas.model.impl.RGBColor;
@@ -36,9 +37,9 @@ public class Robot extends Component {
 	
 	private transient Iterator<Position> currentPathPositionsIter;
 	
-	private transient boolean blocked;
+	private transient volatile boolean blocked;
 
-	private Position blockedTargetPosition;
+	private volatile Position blockedTargetPosition;
 	
 	private FactoryPathFinder pathFinder;
 
@@ -135,21 +136,32 @@ public class Robot extends Component {
 	}
 	
 	private int moveToNextPathPosition() {
-		final Motion motion = computeMotion();
-		int displacement = motion == null ? 0 : motion.moveToTarget();
+		final Position blockedBefore = blockedTargetPosition;
+		final Position target = getTargetPosition();
+		if (target == null) {
+			setBlocked(true);
+			return 0;
+		}
+
+		int displacement = moveIfFree(target);
+		blockedTargetPosition = displacement == 0 ? target : null;
 
 		if (displacement == 0 && isLivelyLocked()) {
 			final Position freePosition = findFreeNeighbouringPosition();
 			if (freePosition != null) {
-				displacement = new Motion(getPosition(), freePosition).moveToTarget();
-				computePathToCurrentTargetComponent();
+				displacement = moveIfFree(freePosition);
+				if (displacement != 0) {
+					computePathToCurrentTargetComponent();
+				}
 			}
 		}
 
 		if (displacement != 0) {
 			setBlocked(false);
 		}
-		notifyObservers();
+		if (displacement != 0 || !Objects.equals(blockedBefore, blockedTargetPosition)) {
+			notifyObservers();
+		}
 		return displacement;
 	}
 
@@ -159,20 +171,18 @@ public class Robot extends Component {
 		currentPathPositionsIter = currentPathPositions.iterator();
 	}
 
-	private Motion computeMotion() {
-		final Position targetPosition = getTargetPosition();
-		if (targetPosition == null) {
-			setBlocked(true);
-			return null;
+	private int moveIfFree(final Position target) {
+		final Factory factory = getFactory();
+		final SynchronizedPosition cell = factory.getSynchronizedPosition(target);
+		cell.lock();
+		try {
+			if (factory.getMobileComponentAt(target, this) != null) {
+				return 0;
+			}
+			return new Motion(getPosition(), target).moveToTarget();
+		} finally {
+			cell.unlock();
 		}
-
-		if (getFactory().getMobileComponentAt(targetPosition, this) != null) {
-			blockedTargetPosition = targetPosition;
-			return null;
-		}
-
-		blockedTargetPosition = null;
-		return new Motion(getPosition(), targetPosition);
 	}
 
 	private Position getTargetPosition() {

@@ -6,9 +6,9 @@ public class Position implements Serializable {
 
 	private static final long serialVersionUID = 7274819087013715987L;
 
-	private int xCoordinate;
+	private volatile int xCoordinate;
 
-	private int yCoordinate;
+	private volatile int yCoordinate;
 
 	public Position(final int xCoordinate, 
 					final int yCoordinate) {
@@ -48,15 +48,16 @@ public class Position implements Serializable {
 	
 	@Override
 	public boolean equals(final Object objectToCompare) {
-		if (objectToCompare == null) {
-			return false;
-		}
-		
-		final Position position = (Position) objectToCompare;
-		
-		return getxCoordinate() == position.getxCoordinate() && getyCoordinate() == position.getyCoordinate();
+		return objectToCompare instanceof Position position
+				&& getxCoordinate() == position.getxCoordinate()
+				&& getyCoordinate() == position.getyCoordinate();
 	}
 	
+	@Override
+	public int hashCode() {
+		return 31 * xCoordinate + yCoordinate;
+	}
+
 	@Override
 	public String toString() {
 		final StringBuilder strBuild = new StringBuilder("Position = (");

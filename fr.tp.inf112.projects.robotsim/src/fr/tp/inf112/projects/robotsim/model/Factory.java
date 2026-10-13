@@ -1,8 +1,13 @@
 package fr.tp.inf112.projects.robotsim.model;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import fr.tp.inf112.projects.canvas.controller.Observable;
 import fr.tp.inf112.projects.canvas.controller.Observer;
@@ -22,7 +27,9 @@ public class Factory extends Component implements Canvas, Observable {
 
 	private transient List<Observer> observers;
 
-	private transient boolean simulationStarted;
+	private transient volatile boolean simulationStarted;
+	private transient List<Thread> componentThreads;
+	private transient ConcurrentMap<Long, SynchronizedPosition> positions;
 	
 	private int pathResolution;
 
@@ -34,15 +41,21 @@ public class Factory extends Component implements Canvas, Observable {
 		
 		this.pathResolution = pathResolution;
 		components = new ArrayList<>();
-		observers = null;
-		simulationStarted = false;
+		initializeRuntime();
 	}
-	
+
+	private void readObject(ObjectInputStream stream) throws IOException, ClassNotFoundException {
+		stream.defaultReadObject();
+		initializeRuntime();
+	}
+
+	private void initializeRuntime() {
+		observers = new CopyOnWriteArrayList<>();
+		positions = new ConcurrentHashMap<>();
+		componentThreads = new ArrayList<>();
+	}
+
 	protected List<Observer> getObservers() {
-		if (observers == null) {
-			observers = new ArrayList<>();
-		}
-		
 		return observers;
 	}
 
@@ -110,42 +123,60 @@ public class Factory extends Component implements Canvas, Observable {
 	}
 
 	public void startSimulation() {
-		if (!isSimulationStarted()) {
-			this.simulationStarted = true;
-			notifyObservers();
-
-			while (isSimulationStarted()) {
-				behave();
-				
-				try {
-					Thread.sleep(100);
-				}
-				catch (final InterruptedException ex) {
-					System.err.println("Simulation was abruptly interrupted");
-				}
+		synchronized (this) {
+			if (simulationStarted) {
+				return;
 			}
+			simulationStarted = true;
+			behave();
 		}
+		notifyObservers();
 	}
 
 	public void stopSimulation() {
-		if (isSimulationStarted()) {
-			this.simulationStarted = false;
-			
-			notifyObservers();
+		final List<Thread> stoppedThreads;
+		synchronized (this) {
+			if (!simulationStarted) {
+				return;
+			}
+			simulationStarted = false;
+			stoppedThreads = new ArrayList<>(componentThreads);
+			componentThreads.clear();
+			stoppedThreads.forEach(Thread::interrupt);
 		}
+
+		if (!stoppedThreads.contains(Thread.currentThread())) {
+			for (final Thread thread : stoppedThreads) {
+				try {
+					thread.join();
+				} catch (InterruptedException exception) {
+					Thread.currentThread().interrupt();
+					break;
+				}
+			}
+		}
+		notifyObservers();
 	}
 
 	@Override
-	public boolean behave() {
-		boolean behaved = false;
-		
-		for (final Component component : getComponents()) {
-			
-			// Return true as soon as at least on of the components did behave
-			behaved = component.behave() || behaved;
+	public synchronized boolean behave() {
+		if (!simulationStarted || !componentThreads.isEmpty()) {
+			return false;
 		}
-		
-		return behaved;
+		for (final Component component : getComponents()) {
+			final Thread worker = new Thread(component, "simulation-" + component.getName());
+			worker.setDaemon(true);
+			componentThreads.add(worker);
+			worker.start();
+		}
+		return !componentThreads.isEmpty();
+	}
+
+	public SynchronizedPosition getSynchronizedPosition(final Position position) {
+		final int x = Math.floorDiv(position.getxCoordinate(), pathResolution);
+		final int y = Math.floorDiv(position.getyCoordinate(), pathResolution);
+		final long key = ((long) x << 32) | (y & 0xffffffffL);
+		return positions.computeIfAbsent(key, ignored -> new SynchronizedPosition(x * pathResolution, y * pathResolution));
 	}
 	
 	@Override
