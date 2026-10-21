@@ -5,6 +5,7 @@
 # Generated outputs
 /bin/
 /target/
+/data/
 **/target/
 *.log
 *.log.*

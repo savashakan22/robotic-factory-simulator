@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
+import java.nio.file.Path;
 
 import fr.tp.inf112.projects.canvas.model.Canvas;
 import fr.tp.inf112.projects.canvas.model.CanvasChooser;
@@ -46,8 +47,12 @@ public class FactoryPersistenceManager extends AbstractCanvasPersistenceManager 
 	@Override
 	public void persist(Canvas canvasModel)
 	throws IOException {
+		persist(canvasModel, Path.of(canvasModel.getId()));
+	}
+
+	public void persist(Canvas canvasModel, Path file) throws IOException {
 		try (
-			final OutputStream fileOutStream = new FileOutputStream(canvasModel.getId());
+			final OutputStream fileOutStream = new FileOutputStream(file.toFile());
 			final OutputStream bufOutStream = new BufferedOutputStream(fileOutStream);
 			final ObjectOutputStream objOutStream = new ObjectOutputStream(bufOutStream);
 		) {	
