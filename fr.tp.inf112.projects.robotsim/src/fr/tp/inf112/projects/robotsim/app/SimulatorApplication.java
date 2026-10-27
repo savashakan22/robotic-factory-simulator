@@ -1,11 +1,13 @@
 package fr.tp.inf112.projects.robotsim.app;
 
 import java.awt.Component;
+import java.net.InetSocketAddress;
 import java.util.Arrays;
 import java.util.logging.Logger;
 
 import javax.swing.SwingUtilities;
 
+import fr.tp.inf112.projects.canvas.model.CanvasPersistenceManager;
 import fr.tp.inf112.projects.canvas.model.impl.BasicPoint;
 import fr.tp.inf112.projects.canvas.view.CanvasViewer;
 import fr.tp.inf112.projects.canvas.view.FileCanvasChooser;
@@ -25,6 +27,8 @@ import fr.tp.inf112.projects.robotsim.model.path.JGraphTDijkstraFactoryPathFinde
 import fr.tp.inf112.projects.robotsim.model.shapes.BasicPolygonShape;
 import fr.tp.inf112.projects.robotsim.model.shapes.CircularShape;
 import fr.tp.inf112.projects.robotsim.model.shapes.RectangularShape;
+import fr.tp.inf112.projects.robotsim.net.PersistenceProtocol;
+import fr.tp.inf112.projects.robotsim.net.RemoteFactoryPersistenceManager;
 
 public class SimulatorApplication {
 
@@ -35,6 +39,25 @@ public class SimulatorApplication {
 		
 		LOGGER.config(() -> "With parameters " + Arrays.toString(args) + ".");
 		
+		final String mode = args.length == 0 ? "local" : args[0];
+		if (!mode.equals("local") && !mode.equals("socket")) {
+			throw new IllegalArgumentException("Expected local or socket");
+		}
+		SwingUtilities.invokeLater(() -> showViewer(mode));
+	}
+
+	private static void showViewer(String mode) {
+		final boolean remote = mode.equals("socket");
+		final InetSocketAddress server = PersistenceProtocol.address();
+		final FileCanvasChooser chooser = remote ? new RemoteFileCanvasChooser(server)
+				: new FileCanvasChooser("factory", "Puck Factory");
+		final CanvasPersistenceManager persistence = remote ? new RemoteFactoryPersistenceManager(chooser, server)
+				: new FactoryPersistenceManager(chooser);
+		final Component viewer = new CanvasViewer(new SimulatorController(createDemoFactory(), persistence));
+		chooser.setViewer(viewer);
+	}
+
+	public static Factory createDemoFactory() {
 		final Factory factory = new Factory(200, 200, "Simple Test Puck Factory", 5);
 		final Room room1 = new Room(factory, new RectangularShape(20, 20, 75, 75), "Production Room 1");
 		new Door(room1, Room.WALL.BOTTOM, 10, 20, true, "Entrance");
@@ -81,15 +104,6 @@ public class SimulatorApplication {
 		robot2.addTargetComponent(conveyor1);
 		robot2.addTargetComponent(chargingStation);
 		
-		SwingUtilities.invokeLater(new Runnable() {
-			  
-			@Override
-	        public void run() {
-				final FileCanvasChooser canvasChooser = new FileCanvasChooser("factory", "Puck Factory");
-				final Component factoryViewer = new CanvasViewer(new SimulatorController(factory, new FactoryPersistenceManager(canvasChooser)));
-				canvasChooser.setViewer(factoryViewer);
-				//new CanvasViewer(factory);
-			}
-		});
+		return factory;
 	}
 }
