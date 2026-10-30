@@ -8,7 +8,8 @@
 	</classpathentry>
 	<classpathentry kind="lib" path="libs/jgrapht/lib/jgrapht-core-1.5.2.jar" sourcepath="libs/jgrapht/source/jgrapht-core"/>
 	<classpathentry kind="lib" path="libs/jgrapht/lib/jheaps-0.14.jar"/>
-	<classpathentry kind="lib" path="libs/graph.jar"/>
-	<classpathentry kind="lib" path="libs/canvas-viewer.jar" sourcepath="libs/canvas-viewer.jar"/>
+	<classpathentry kind="lib" path="libs/maven/fr/tp/inf112/projects/graph/1.0/graph-1.0.jar"/>
+	<classpathentry kind="lib" path="libs/maven/fr/tp/inf112/projects/canvas-viewer/1.0/canvas-viewer-1.0.jar" sourcepath="libs/maven/fr/tp/inf112/projects/canvas-viewer/1.0/canvas-viewer-1.0.jar"/>
+	<classpathentry kind="con" path="org.eclipse.m2e.MAVEN2_CLASSPATH_CONTAINER"/>
 	<classpathentry kind="output" path="bin"/>
 </classpath>
