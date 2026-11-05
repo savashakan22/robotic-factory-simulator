@@ -9,6 +9,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import fr.tp.inf112.projects.canvas.controller.Observable;
 import fr.tp.inf112.projects.canvas.controller.Observer;
 import fr.tp.inf112.projects.canvas.model.Canvas;
@@ -27,11 +29,16 @@ public class Factory extends Component implements Canvas, Observable {
 
 	private transient List<Observer> observers;
 
+	@JsonProperty("simulationStarted")
 	private transient volatile boolean simulationStarted;
 	private transient List<Thread> componentThreads;
 	private transient ConcurrentMap<Long, SynchronizedPosition> positions;
 	
 	private int pathResolution;
+
+	private Factory() {
+		this(0, 0, null, 5);
+	}
 
 	public Factory(final int width,
 				   final int height,

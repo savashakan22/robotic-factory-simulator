@@ -10,6 +10,10 @@ public class Position implements Serializable {
 
 	private volatile int yCoordinate;
 
+	private Position() {
+		this(0, 0);
+	}
+
 	public Position(final int xCoordinate, 
 					final int yCoordinate) {
 		super();

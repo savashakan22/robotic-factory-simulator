@@ -19,6 +19,10 @@ public abstract class Component implements Figure, Serializable, Runnable {
 	
 	private final String name;
 
+	protected Component() {
+		this(null, null, null);
+	}
+
 	protected Component(final Factory factory,
 						final PositionedShape shape,
 						final String name) {

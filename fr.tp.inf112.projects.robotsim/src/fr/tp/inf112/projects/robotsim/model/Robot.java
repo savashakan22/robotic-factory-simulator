@@ -5,6 +5,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import fr.tp.inf112.projects.canvas.model.Style;
 import fr.tp.inf112.projects.canvas.model.impl.RGBColor;
 import fr.tp.inf112.projects.robotsim.model.motion.Motion;
@@ -37,11 +39,16 @@ public class Robot extends Component {
 	
 	private transient Iterator<Position> currentPathPositionsIter;
 	
+	@JsonProperty("blocked")
 	private transient volatile boolean blocked;
 
 	private volatile Position blockedTargetPosition;
 	
 	private FactoryPathFinder pathFinder;
+
+	private Robot() {
+		this(null, null, null, null, null);
+	}
 
 	public Robot(final Factory factory,
 				 final FactoryPathFinder pathFinder,

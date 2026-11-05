@@ -23,6 +23,10 @@ public class CustomDijkstraFactoryPathFinder extends AbstractFactoryPathFinder<G
 	 */
 	private static final long serialVersionUID = 6996131946200605552L;
 
+	private CustomDijkstraFactoryPathFinder() {
+		this(null, 5);
+	}
+
 	public CustomDijkstraFactoryPathFinder(final Factory factoryModel,
 									 	   final int resolution) {
 		super(factoryModel, resolution);

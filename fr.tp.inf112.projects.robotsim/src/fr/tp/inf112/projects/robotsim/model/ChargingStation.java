@@ -9,6 +9,10 @@ public class ChargingStation extends Component {
 	
 	private boolean charging;
 
+	private ChargingStation() {
+		super();
+	}
+
 	public ChargingStation(final Room room,
 						   final RectangularShape shape,
 						   final String name) {

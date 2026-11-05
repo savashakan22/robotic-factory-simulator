@@ -8,6 +8,10 @@ public class CircularShape extends PositionedShape implements OvalShape {
 
 	private final int radius;
 	
+	private CircularShape() {
+		this(0, 0, 0);
+	}
+
 	public CircularShape( 	final int xCoordinate,
 							final int yCoordinate,
 							final int radius ) {

@@ -75,6 +75,11 @@ public class Door extends Component {
 	
 	private static final Style OPEN_STYLE = new ComponentStyle(RGBColor.WHITE, null, 0, null);
 	
+	private Door() {
+		super();
+		room = null;
+	}
+
 	public Door(final Room room,
 				final Room.WALL wall,
 				final int offset,
