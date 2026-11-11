@@ -1,7 +1,9 @@
 package fr.tp.inf112.projects.robotsim.app;
 
 import java.awt.Component;
+import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.util.Arrays;
 import java.util.logging.Logger;
 
@@ -17,6 +19,7 @@ import fr.tp.inf112.projects.robotsim.model.ChargingStation;
 import fr.tp.inf112.projects.robotsim.model.Conveyor;
 import fr.tp.inf112.projects.robotsim.model.Door;
 import fr.tp.inf112.projects.robotsim.model.Factory;
+import fr.tp.inf112.projects.robotsim.model.FactoryJson;
 import fr.tp.inf112.projects.robotsim.model.FactoryPersistenceManager;
 import fr.tp.inf112.projects.robotsim.model.Machine;
 import fr.tp.inf112.projects.robotsim.model.Robot;
@@ -29,32 +32,53 @@ import fr.tp.inf112.projects.robotsim.model.shapes.CircularShape;
 import fr.tp.inf112.projects.robotsim.model.shapes.RectangularShape;
 import fr.tp.inf112.projects.robotsim.net.PersistenceProtocol;
 import fr.tp.inf112.projects.robotsim.net.RemoteFactoryPersistenceManager;
+import fr.tp.inf112.projects.robotsim.net.SimulationClient;
 
 public class SimulatorApplication {
 
 	private static final Logger LOGGER = Logger.getLogger(SimulatorApplication.class.getName());
 
-	public static void main(String[] args) {
+	public static void main(String[] args) throws IOException {
 		LOGGER.info("Starting the robot simulator...");
 		
 		LOGGER.config(() -> "With parameters " + Arrays.toString(args) + ".");
 		
 		final String mode = args.length == 0 ? "local" : args[0];
-		if (!mode.equals("local") && !mode.equals("socket")) {
-			throw new IllegalArgumentException("Expected local or socket");
+		if (mode.equals("seed")) {
+			final Factory factory = createDemoFactory();
+			factory.setId(args.length > 1 ? args[1] : "demo.factory");
+			new RemoteFactoryPersistenceManager(null, PersistenceProtocol.address()).persist(factory);
+			LOGGER.info(() -> "Saved " + factory.getId());
+			return;
 		}
-		SwingUtilities.invokeLater(() -> showViewer(mode));
+		final Factory initial = switch (mode) {
+			case "local", "socket" -> createDemoFactory();
+			case "roundtrip" -> {
+				final var mapper = FactoryJson.createMapper();
+				yield mapper.readValue(mapper.writeValueAsString(createDemoFactory()), Factory.class);
+			}
+			case "rest" -> null;
+			default -> throw new IllegalArgumentException("Expected local, socket, roundtrip, rest or seed");
+		};
+		SwingUtilities.invokeLater(() -> showViewer(mode, initial));
 	}
 
-	private static void showViewer(String mode) {
-		final boolean remote = mode.equals("socket");
+	private static void showViewer(String mode, Factory initial) {
+		final boolean remote = mode.equals("socket") || mode.equals("rest");
 		final InetSocketAddress server = PersistenceProtocol.address();
 		final FileCanvasChooser chooser = remote ? new RemoteFileCanvasChooser(server)
 				: new FileCanvasChooser("factory", "Puck Factory");
 		final CanvasPersistenceManager persistence = remote ? new RemoteFactoryPersistenceManager(chooser, server)
 				: new FactoryPersistenceManager(chooser);
-		final Component viewer = new CanvasViewer(new SimulatorController(createDemoFactory(), persistence));
+		final SimulatorController controller = mode.equals("rest")
+				? new RemoteSimulatorController(persistence, simulationClient())
+				: new SimulatorController(initial, persistence);
+		final Component viewer = new CanvasViewer(controller);
 		chooser.setViewer(viewer);
+	}
+
+	private static SimulationClient simulationClient() {
+		return new SimulationClient(URI.create(System.getProperty("robotsim.simulation.url", "http://127.0.0.1:8080")));
 	}
 
 	public static Factory createDemoFactory() {
