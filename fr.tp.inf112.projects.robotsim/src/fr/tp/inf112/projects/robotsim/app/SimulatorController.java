@@ -1,8 +1,5 @@
 package fr.tp.inf112.projects.robotsim.app;
 
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-
 import javax.swing.SwingUtilities;
 
 import fr.tp.inf112.projects.canvas.controller.CanvasViewerController;
@@ -10,12 +7,13 @@ import fr.tp.inf112.projects.canvas.controller.Observer;
 import fr.tp.inf112.projects.canvas.model.Canvas;
 import fr.tp.inf112.projects.canvas.model.CanvasPersistenceManager;
 import fr.tp.inf112.projects.robotsim.model.Factory;
+import fr.tp.inf112.projects.robotsim.model.LocalFactoryModelChangedNotifier;
 
 public class SimulatorController implements CanvasViewerController {
 
 	private volatile Factory factoryModel;
 	private final CanvasPersistenceManager persistenceManager;
-	private final List<Observer> observers = new CopyOnWriteArrayList<>();
+	private final LocalFactoryModelChangedNotifier viewerNotifier = new LocalFactoryModelChangedNotifier();
 	private final Observer modelObserver = this::notifyViewer;
 
 	public SimulatorController(CanvasPersistenceManager persistenceManager) {
@@ -29,12 +27,12 @@ public class SimulatorController implements CanvasViewerController {
 
 	@Override
 	public boolean addObserver(Observer observer) {
-		return observers.add(observer);
+		return viewerNotifier.addObserver(observer);
 	}
 
 	@Override
 	public boolean removeObserver(Observer observer) {
-		return observers.remove(observer);
+		return viewerNotifier.removeObserver(observer);
 	}
 
 	@Override
@@ -56,13 +54,10 @@ public class SimulatorController implements CanvasViewerController {
 	}
 
 	protected final void notifyViewer() {
-		if (observers.isEmpty()) {
-			return;
-		}
 		if (SwingUtilities.isEventDispatchThread()) {
-			observers.forEach(Observer::modelChanged);
+			viewerNotifier.notifyObservers();
 		} else {
-			SwingUtilities.invokeLater(this::notifyViewer);
+			SwingUtilities.invokeLater(viewerNotifier::notifyObservers);
 		}
 	}
 

@@ -1,0 +1,26 @@
+services:
+  zookeeper:
+    image: zookeeper:3.8.4
+    healthcheck:
+      test: ["CMD", "zkServer.sh", "status"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.8.1
+    entrypoint: ["/opt/kafka/bin/kafka-server-start.sh", "/etc/robotsim/server.properties"]
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:9092:9092"
+    volumes:
+      - "./docker/kafka/server.properties:/etc/robotsim/server.properties:ro"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--list"]
+      interval: 3s
+      timeout: 5s
+      retries: 25

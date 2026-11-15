@@ -5,9 +5,9 @@ import java.io.ObjectInputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -27,7 +27,7 @@ public class Factory extends Component implements Canvas, Observable {
 
     private final List<Component> components;
 
-	private transient List<Observer> observers;
+	private transient volatile FactoryModelChangedNotifier notifier;
 
 	@JsonProperty("simulationStarted")
 	private transient volatile boolean simulationStarted;
@@ -57,29 +57,27 @@ public class Factory extends Component implements Canvas, Observable {
 	}
 
 	private void initializeRuntime() {
-		observers = new CopyOnWriteArrayList<>();
+		notifier = new LocalFactoryModelChangedNotifier();
 		positions = new ConcurrentHashMap<>();
 		componentThreads = new ArrayList<>();
 	}
 
-	protected List<Observer> getObservers() {
-		return observers;
+	public void setNotifier(FactoryModelChangedNotifier notifier) {
+		this.notifier = Objects.requireNonNull(notifier);
 	}
 
 	@Override
 	public boolean addObserver(Observer observer) {
-		return getObservers().add(observer);
+		return notifier.addObserver(observer);
 	}
 
 	@Override
 	public boolean removeObserver(Observer observer) {
-		return getObservers().remove(observer);
+		return notifier.removeObserver(observer);
 	}
-	
+
 	protected void notifyObservers() {
-		for (final Observer observer : getObservers()) {
-			observer.modelChanged();
-		}
+		notifier.notifyObservers();
 	}
 	
 	public boolean addComponent(final Component component) {
