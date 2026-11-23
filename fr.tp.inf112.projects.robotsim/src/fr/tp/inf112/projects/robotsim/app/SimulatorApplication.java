@@ -57,22 +57,25 @@ public class SimulatorApplication {
 				final var mapper = FactoryJson.createMapper();
 				yield mapper.readValue(mapper.writeValueAsString(createDemoFactory()), Factory.class);
 			}
-			case "rest" -> null;
-			default -> throw new IllegalArgumentException("Expected local, socket, roundtrip, rest or seed");
+			case "rest", "kafka" -> null;
+			default -> throw new IllegalArgumentException("Expected local, socket, roundtrip, rest, kafka or seed");
 		};
 		SwingUtilities.invokeLater(() -> showViewer(mode, initial));
 	}
 
 	private static void showViewer(String mode, Factory initial) {
-		final boolean remote = mode.equals("socket") || mode.equals("rest");
+		final boolean remote = mode.equals("socket") || mode.equals("rest") || mode.equals("kafka");
 		final InetSocketAddress server = PersistenceProtocol.address();
 		final FileCanvasChooser chooser = remote ? new RemoteFileCanvasChooser(server)
 				: new FileCanvasChooser("factory", "Puck Factory");
 		final CanvasPersistenceManager persistence = remote ? new RemoteFactoryPersistenceManager(chooser, server)
 				: new FactoryPersistenceManager(chooser);
-		final SimulatorController controller = mode.equals("rest")
-				? new RemoteSimulatorController(persistence, simulationClient())
-				: new SimulatorController(initial, persistence);
+		final SimulatorController controller = switch (mode) {
+			case "rest" -> new RemoteSimulatorController(persistence, simulationClient());
+			case "kafka" -> new KafkaSimulatorController(persistence, simulationClient(),
+					System.getProperty("robotsim.kafka.bootstrap", "localhost:9092"));
+			default -> new SimulatorController(initial, persistence);
+		};
 		final Component viewer = new CanvasViewer(controller);
 		chooser.setViewer(viewer);
 	}

@@ -50,7 +50,6 @@ public class SimulatorController implements CanvasViewerController {
 		if (factory != null) {
 			factory.addObserver(modelObserver);
 		}
-		notifyViewer();
 	}
 
 	protected final void notifyViewer() {

@@ -112,6 +112,7 @@ public class RemoteSimulatorController extends SimulatorController {
 	protected final synchronized void acceptSnapshot(Factory factory) {
 		if (isCurrentUpdater() && getCanvas().getId().equals(factory.getId())) {
 			installCanvas(factory);
+			notifyViewer();
 		}
 	}
 }

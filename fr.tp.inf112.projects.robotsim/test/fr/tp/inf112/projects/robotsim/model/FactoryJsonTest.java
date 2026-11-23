@@ -10,7 +10,11 @@ import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 
+import fr.tp.inf112.projects.canvas.model.impl.RGBColor;
 import fr.tp.inf112.projects.robotsim.app.SimulatorApplication;
+import fr.tp.inf112.projects.robotsim.model.path.JGraphTDijkstraFactoryPathFinder;
+import fr.tp.inf112.projects.robotsim.model.shapes.CircularShape;
+import fr.tp.inf112.projects.robotsim.model.shapes.RectangularShape;
 
 class FactoryJsonTest {
 
@@ -54,6 +58,21 @@ class FactoryJsonTest {
 		} finally {
 			restored.stopSimulation();
 		}
+	}
+
+	@Test
+	void roundTripPreservesTemporaryBlockingColor() throws Exception {
+		final var factory = new Factory(30, 10, "Waiting robots", 5);
+		final var pathFinder = new JGraphTDijkstraFactoryPathFinder(factory, 5);
+		final var waitingRobot = new Robot(factory, pathFinder, new CircularShape(0, 0, 2), new Battery(10), "Waiting");
+		new Robot(factory, pathFinder, new CircularShape(5, 0, 2), new Battery(10), "Obstacle");
+		waitingRobot.addTargetComponent(new ChargingStation(factory, new RectangularShape(10, 0, 5, 5), "Goal"));
+
+		assertFalse(waitingRobot.behave());
+		assertSame(RGBColor.ORANGE, waitingRobot.getStyle().getBackgroundColor());
+		final var mapper = FactoryJson.createMapper();
+		final var restored = mapper.readValue(mapper.writeValueAsString(factory), Factory.class);
+		assertSame(RGBColor.ORANGE, robot(restored).getStyle().getBackgroundColor());
 	}
 
 	private Robot robot(Factory factory) {
